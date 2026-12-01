@@ -1,6 +1,6 @@
 ---
-MIP: xxxx
-Title: Contract hybrid token — ML-DSA-65 and Ed25519 on the same intent
+MIP: unnumbered
+Title: Post-quantum Hybrid Token Standard
 Authors:
   - Bikram Biswas (BikramBiswas786)
 Status: Draft
@@ -31,15 +31,17 @@ License: Apache-2.0
 
 ## Abstract
 
-This draft specifies one contract-profile fungible token. A treasury desk spends only when `threshold` distinct officers each produce both an ML-DSA-65 signature and an Ed25519 signature over the same intent. A bearer who holds a balance spends with one such hybrid key. A draw spends an allowance and the spender's nonce.
+The Post-quantum Hybrid Token Standard is a contract-profile fungible token. A treasury desk spends only when `threshold` distinct officers each produce both an ML-DSA-65 signature and an Ed25519 signature over the same intent. A bearer who holds a balance spends with one such hybrid key. A draw spends an allowance and the spender's nonce.
 
-Compact on ledger 9 can verify Ed25519. It cannot verify ML-DSA-65. The balance rule is therefore an application conformance rule, not a consensus rule. A one-shot Preview contract has checked one Ed25519 signature over a registry binding and stored a 32-byte commitment of an ML-DSA public key without checking that signature. This draft does not claim otherwise.
+The balance rule is an AND. A balance moves only when both algorithms accept the same bytes. A classical signature alone is refused. An ML-DSA-65 signature alone is refused. The reason is `hybrid_signature`. The balance does not change.
 
-This is not the token registry. It does not define a registry schema and it does not ask to merge the open registry MPS. It does not specify the unshielded or shielded UTxO profiles. It is not mainnet. It moves no tNIGHT.
+Compact 0.36.1 on ledger 9 can verify Ed25519. Its standard library exports `ed25519Verify`, `secp256k1EcdsaVerify`, `secp256r1EcdsaVerify`, and `jubjubSchnorrVerify`. It does not export an ML-DSA-65 verifier. A one-shot Preview contract has checked one Ed25519 signature over a registry binding and stored a 32-byte commitment of an ML-DSA-65 public key. That proof does not check the ML-DSA-65 signature. This draft does not pretend that it does. The missing circuit is specified below so it can be added without changing the token rule.
+
+This is not the token registry. It does not define a registry schema and it does not ask to merge the open registry proposal. It does not specify the unshielded or shielded UTxO profiles. It is not mainnet. It moves no tNIGHT.
 
 ## Motivation
 
-Wallets and businesses need a token rule they can implement before the registry schema is settled. The contract profile is the one this draft specifies. A classical signature alone is not a post-quantum spend rule, and a post-quantum signature alone is not enough while Ed25519 remains the algorithm Compact can actually check. Requiring both on the same bytes means a balance moves only if each algorithm accepts that intent.
+Wallets and businesses need a token rule they can implement before the registry schema is settled. A classical signature alone is not a post-quantum spend rule. An ML-DSA-65 signature alone is not enough while Ed25519 remains the algorithm a Preview proof can check. Requiring both on the same bytes means a break of only one algorithm does not move a balance.
 
 A word phrase of 12 or more words is not an owner and not an asset id. The Midnight account that submits a transaction stays classical. That account is not the token holder.
 
@@ -47,7 +49,7 @@ A word phrase of 12 or more words is not an owner and not an asset id. The Midni
 
 ### Versioning
 
-The standard id is `qvitrn-token-1`, version `1`. A behavior change requires a new version. This document is not versioned independently of that id. Superseding it requires another MIP.
+The standard id is `qvitrn-token-1`, version `1`. The public name of this document is Post-quantum Hybrid Token Standard. A behavior change requires a new version. Superseding it requires another MIP.
 
 ### Identity
 
@@ -57,7 +59,7 @@ The standard id is `qvitrn-token-1`, version `1`. A behavior change requires a n
 | `ticker` | 1 to 12 characters, matching `/^[A-Z][A-Z0-9]{0,11}$/` |
 | `decimals` | integer from 0 to 18 |
 
-These are the same identity fields the registry discussion is about. This MIP does not say where they are stored, and it does not set a logo. A logo is empty and is not part of the circuit binding.
+These are the same identity fields the registry discussion is about. This draft does not say where they are stored, and it does not set a logo. A logo is empty and is not part of the circuit binding.
 
 ### Who may spend
 
@@ -82,16 +84,30 @@ Both signatures are over that message:
 
 Verification accepts the intent only when both checks succeed. A missing signature, a wrong length, a zeroed signature of the correct length, or a one-bit change in either signature rejects the intent. The reason is `hybrid_signature`. The balance does not change.
 
-This is an AND. A break of one algorithm is not enough to move a balance. Either algorithm failing is enough to refuse it.
+### Circuit the ledger still needs
 
-### What the ledger checks today
+The Post-quantum Hybrid Token Standard needs this Compact circuit, with the same lengths as FIPS 204 ML-DSA-65:
 
-The Preview profile is one circuit, `register`.
+```
+circuit mlDsa65Verify<N>(
+  message: Bytes<N>,
+  signature: Bytes<3309>,
+  publicKey: Bytes<1952>
+): Boolean;
+```
+
+The context string is `qvitrn-token-1`. The circuit returns true only when the signature verifies under ML-DSA-65. A zeroed signature and a one-bit change must return false. A witness that returns true is not this circuit. Compact 0.36.1 does not provide it, so no Preview proof can run it yet.
+
+Until that circuit exists, applications still enforce the AND themselves. A user auditor verifies ML-DSA-65 and Ed25519 with its own code. It does not trust the library's flag.
+
+### What a Preview proof checks today
+
+The deployed profile is one circuit, `register`.
 
 - It refuses a second call (`already registered`).
 - It checks one Ed25519 signature over the registry binding.
 - It stores `nameCommit`, `tickerCommit`, `decimalsPad`, `pqCommit`, and `binding`, each 32 bytes, and sets `checked`.
-- `pqCommit` is a commitment of the ML-DSA-65 public key. The circuit does not verify an ML-DSA-65 signature. Compact has no ML-DSA verifier.
+- `pqCommit` is the SHA-256 of a real ML-DSA-65 public key (1952 bytes). The circuit does not verify an ML-DSA-65 signature.
 
 `persistentHash` is not SHA-256. The binding in the indexed state is the ledger hash, not a SHA-256 of the name.
 
@@ -112,13 +128,15 @@ Network: Midnight Preview. Not mainnet. No tNIGHT was moved.
 | `decimalsPad` | `0100000000000000000000000000000000000000000000000000000000000006` |
 | `pqCommit` | `8c3a80af6856cb232d5386c4f57812e285a51afd5900a113628bd577aacc47f5` |
 
-The indexer at `https://indexer.preview.midnight.network/api/v4/graphql` returns that contract state. The state hex contains the binding. The recorded actions include `ContractDeploy` and `ContractCall`.
+The indexer at `https://indexer.preview.midnight.network/api/v4/graphql` returns that contract state. The state hex contains the binding and `pqCommit`. The recorded actions include `ContractDeploy` and `ContractCall`.
 
 A second `register` of the same valid arguments against that indexed state fails locally with `already registered`. That second call was not submitted.
 
 An earlier contract, `d7a49c40bbece5c0d9dbd9b973edc708d657d3ae5f3e8f2405e54f551edb89a5`, has no once-check. It is not this profile. The phrase contract `671410eb82d1d8b5207972c0f8831dda380be6b61bb287d56ff93bd040d07006` is unrelated.
 
-Compiler used for the one-shot contract: Compact 0.36.1, language 0.28.0, proof server 9.0.2. The Ed25519 proof was produced on that proof server. This machine profile does not make Preview verify ML-DSA-65.
+Compiler for the one-shot contract: Compact 0.36.1, language 0.28.0, proof server 9.0.2. The Ed25519 proof was produced on that proof server.
+
+A separate user, not the library, recomputed the ML-DSA-65 public key, signed a probe, and verified it. The flipped probe did not verify. SHA-256 of that public key is the `pqCommit` above, and the indexer state contains it. That shows the committed key is a live ML-DSA-65 key. It does not show that the Preview proof checked a signature.
 
 ### Conformance
 
@@ -128,10 +146,10 @@ An implementation passes only if all of the following hold.
 2. The same intent with a valid ML-DSA-65 signature and a 64-byte zero Ed25519 signature is rejected with `hybrid_signature`. Supply stays 0.
 3. The same intent with a valid Ed25519 signature and a 3309-byte zero ML-DSA-65 signature is rejected with `hybrid_signature`. Supply stays 0.
 4. Flipping one bit of either otherwise valid signature is the same rejection.
-5. With `threshold` 2, one officer cannot issue.
+5. With `threshold` 2, one officer cannot issue, even when that officer's ML-DSA-65 signature and Ed25519 signature both verify.
 6. A bearer transfer signed with only one algorithm does not change either balance.
 
-A run of those rules against the Preview contract above passed the desk, supplier, draw, replay, and both single-algorithm refusals: 10 of 10. The supplier balance stayed 25000 when ML-DSA-65 was offered alone. The client balance stayed 15000 when Ed25519 was offered alone. The chain flag `chainVerifiesPqSignatures` is false.
+A bank, a supplier, and an external auditor ran this rule. The auditor checked every ML-DSA-65 signature and every Ed25519 signature itself. Nine checks, five refusals. One officer with both valid signatures did not issue. Two officers issued 1000000. The supplier received 40000. ML-DSA-65 alone left that balance unchanged. Ed25519 alone left it unchanged. The supplier spent 15000 only when both signatures verified. A one-bit change in either signature was refused. The auditor's replay matched.
 
 ## Rationale
 
@@ -141,43 +159,44 @@ The registry is a later requirement. Token standards should be defined before th
 
 ## Path to Active
 
-Active means more than one independent implementation passes the conformance vectors, and public documentation still says the ledger does not verify ML-DSA-65. A Compact ML-DSA-65 verifier, if one is added later, is a separate change. This draft does not ask editors to number it until the author says it is ready.
+Active requires a Preview circuit that calls a real `mlDsa65Verify` and rejects a flipped ML-DSA-65 signature, plus a second implementation of the six conformance rules. This draft is not ready to be numbered. Editors should not assign a number until the author asks.
 
 ### Acceptance Criteria
 
-- The six conformance rules above fail closed in a second implementation.
+- The six conformance rules fail closed in a second implementation.
 - The Preview contract above still shows `checked` and the published binding.
-- No text in this MIP says that Preview or mainnet verifies ML-DSA-65.
+- A later Preview proof rejects a bad ML-DSA-65 signature inside the circuit, not only in an application.
 - PR 104 is not merged as a side effect of this draft.
 
 ### Implementation Plan
 
-Applications implement the hybrid check before they change a balance. The ledger change in this draft is none. The Preview circuit already deployed is evidence of the Ed25519 register profile, not of an ML-DSA spend check.
+Applications enforce the hybrid check now. The ledger piece still to build is `mlDsa65Verify` as specified above. The deployed Preview circuit is evidence of the Ed25519 register and of the ML-DSA-65 public-key commitment. It is not an ML-DSA-65 signature check.
 
 ## Backwards Compatibility Assessment
 
-No hard fork. Existing contracts are untouched. The one-shot Preview contract cannot be registered again. Nodes do not gain a new primitive.
+No hard fork. Existing contracts are untouched. The one-shot Preview contract cannot be registered again. Nodes do not gain a new primitive until Compact ships `mlDsa65Verify`.
 
 ## Security Considerations
 
-The on-chain register is only as strong as Ed25519. An application that skips the hybrid check can move a balance with no ML-DSA-65 signature, because the ledger does not enforce that rule. The conformance gate exists so that skip is detectable. Do not treat `pqCommit` as a proof that an ML-DSA-65 signature was checked.
+The on-chain register is only as strong as Ed25519. An application that skips the hybrid check can move a balance with no ML-DSA-65 signature, because the ledger does not enforce that rule yet. The conformance gate exists so that skip is detectable. Do not treat `pqCommit` as a proof that an ML-DSA-65 signature was checked.
 
-ML-DSA-65 here is the NIST parameter set as implemented by a user-space library. It is not a claim of RFC 10024. The chain account remains classical.
+ML-DSA-65 here is the NIST parameter set. It is not a claim of RFC 10024. The chain account remains classical.
 
 ## Implementation
 
-No Midnight node, ledger, or Compact standard-library change is proposed. The missing ledger piece is an ML-DSA-65 verifier. This draft does not invent one.
+No Midnight node change is proposed in this draft. The missing piece is the Compact circuit `mlDsa65Verify`. Shipping a witness that returns true would not implement it.
 
 ## Testing
 
-Re-run the six conformance rules. Query the indexer for the contract above and require the state hex to contain the binding and the actions to include `ContractCall`. Confirm a second register against the indexed state fails with `already registered` without submitting it.
+Re-run the six conformance rules. Query the indexer for the contract above and require the state hex to contain the binding, the `pqCommit`, and a `ContractCall`. Confirm a second register against the indexed state fails with `already registered` without submitting it. Confirm a flipped ML-DSA-65 probe does not verify under the committed public key.
 
 ## References
 
 - NIST FIPS 204, Module-Lattice-Based Digital Signature Standard (ML-DSA)
 - RFC 8032, Edwards-Curve Digital Signature Algorithm (EdDSA)
 - Preview indexer: `https://indexer.preview.midnight.network/api/v4/graphql`
-- Registry MPS, unnumbered: https://github.com/midnightntwrk/midnight-improvement-proposals/pull/104
+- Compact toolchain 0.36.1 release notes, language 0.28.0, ledger 9
+- Registry proposal, unnumbered: https://github.com/midnightntwrk/midnight-improvement-proposals/pull/104
 
 ## Acknowledgements
 
@@ -185,6 +204,6 @@ The priority of defining unshielded, shielded UTxO, and contract-based token sta
 
 ## Copyright Waiver
 
-All contributions submitted in this MIP are licensed under the Apache License, Version 2.0.
+All contributions submitted in this draft are licensed under the Apache License, Version 2.0.
 Submission agrees to the Midnight Foundation Contributor License Agreement, including assignment of copyright in these contributions to the Foundation.
 The agreement is the Foundation's current CLA. This repository has no separate CLA file; the license of the contribution is Apache-2.0, as in `LICENSE`.
