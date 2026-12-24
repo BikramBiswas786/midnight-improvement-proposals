@@ -405,6 +405,12 @@ Committee keys are classical Midnight maintenance keys. This draft cannot change
 
 `evidence/maintenance.json` is an indexer read dated 2026-12-09. It was not repeated live for the sentences below. In that file, Mode 2 `7e676d25…` is length 1 and threshold 1. Grade 2 `8d15ef41…` is length 0, threshold 1, lock "immutable lock". hybrid-5 `8b6b569d…` and hybrid-6 `58cd0ce8…` are length 0. The file has 13 contracts. It does not contain token-1, nft-1, sft-et-1, fungible-1, nft-auth-1, governance-1, move-pin, reader-7, or Hybrid-7. Those committee lengths are UNKNOWN here. They are not filled from the one-Schnorr-key sentence.
 
+On 2026-12-24 the Preprod indexer answered HTTP 410. fungible-1 `acd5bc20…`, nft-auth-1 `74c7bd3e…`, and governance-1 `2b463b81…` are unreadable. Their committee lengths were not filled.
+
+A different-check verifier swap is indexed on a new Preview test contract `04e571da94c1d220fc4656112c500e0dae049556c90fd66e65405e292001a6f5`, not on hybrid-7 `96da9258…`. Deploy block 676492. Ed25519 pay of 5 at block 677022. Schnorr 2-of-3 insert of the Keccak pay verifier at block 677134. Balance stayed 5. Verifier digest changed from `3aae2f55…` to `51daf293…`. Keccak pay of 1 at block 677263, balance 6. After that insert the spend path checks Keccak only, so the contract is not a hybrid profile. Hybrid means both checks. The old circuit could no longer be proved locally. A node rejection of that old circuit has not been recorded. Run 51553395191 compiled both circuit versions and stopped before deploy because the repository fee secret was missing.
+
+The 64-bit hash-approval-gate compiled on run 51553400754. Prover 704,690,870 bytes. Peak RSS 4,979,172 kB. Wall time 4:58. k was not printed. The contract was not deployed. Approve and the refusals were not run, for the same missing fee secret. 64 bits is a capacity test, not a security level, and not a committee.
+
 A Hybrid-7 replace and rollback in the closed Step 1 run used a 2-of-3 committee. A one-key committee is not that rule. An empty hybrid-6 committee cannot be re-keyed. The recorded Hybrid-7 swaps reused one compiled key (block 622797, key `d88ff499…`) or changed the verifier word from `ed25519` to `ed25519-2` on `d14a2b39…`. Neither is a rehearsal of a different signature scheme. Midnight may install one Schnorr key at deploy. Until a governed committee replaces it, that key can replace verifier keys. Already-deployed one-key addresses are not locked by this draft and are not redeployed by it.
 
 ### What no profile in this draft does
